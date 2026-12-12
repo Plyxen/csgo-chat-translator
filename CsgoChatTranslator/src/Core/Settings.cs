@@ -24,6 +24,12 @@ public sealed class Settings
     /// <summary>With a Claude key: also say which server rule a message breaks. Costs more per message.</summary>
     public bool CheckRules { get; set; } = true;
 
+    /// <summary>Close the app when the game closes. Only after the game was seen running.</summary>
+    public bool QuitWithGame { get; set; } = true;
+
+    /// <summary>The game's process name, without ".exe".</summary>
+    public string GameProcess { get; set; } = "csgo";
+
     /// <summary>The folder that holds settings.json and rules.txt.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string DirectoryPath => Path.GetDirectoryName(_file) ?? DefaultDirectory;

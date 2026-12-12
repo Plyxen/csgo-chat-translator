@@ -18,6 +18,8 @@ public sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _pauseItem;
     private readonly bool _hotkeyRegistered;
     private readonly bool _pauseHotkeyRegistered;
+    private readonly GameWatcher _gameWatcher;
+    private readonly System.Windows.Forms.Timer _gameTimer = new() { Interval = 2000 };
 
     public TrayApp(Settings settings, bool quiet, bool showSetup = false)
     {
@@ -66,9 +68,20 @@ public sealed class TrayApp : ApplicationContext
         };
         rulesItem.CheckedChanged += (_, _) => _engine.SetCheckRules(rulesItem.Checked);
 
+        var quitWithGameItem = new ToolStripMenuItem("Quit when the game closes")
+        {
+            Checked = settings.QuitWithGame,
+            CheckOnClick = true,
+        };
+        quitWithGameItem.CheckedChanged += (_, _) =>
+        {
+            settings.QuitWithGame = quitWithGameItem.Checked;
+            settings.Save();
+        };
+
         var menu = new ContextMenuStrip();
-        menu.Items.AddRange([writeItem, _pauseItem, historyItem, statusItem, _moveItem, originalItem, rulesItem, new ToolStripSeparator(),
-            new ToolStripMenuItem("Quit", null, (_, _) => Quit())]);
+        menu.Items.AddRange([writeItem, _pauseItem, historyItem, statusItem, _moveItem, originalItem, rulesItem, quitWithGameItem,
+            new ToolStripSeparator(), new ToolStripMenuItem("Quit", null, (_, _) => Quit())]);
 
         _tray = new NotifyIcon { Icon = _icon, Text = "CS:GO Chat Translator", ContextMenuStrip = menu, Visible = true };
         _tray.DoubleClick += (_, _) => ShowStatus();
@@ -85,6 +98,10 @@ public sealed class TrayApp : ApplicationContext
 
         _engine.Start();
         RefreshStatus();
+
+        _gameWatcher = new GameWatcher(() => GameWatcher.IsProcessRunning(settings.GameProcess));
+        _gameTimer.Tick += (_, _) => CheckGameClosed();
+        _gameTimer.Start();
 
         var ready = SteamInfo.HasLaunchOptions(SteamInfo.ReadLaunchOptions(), settings.NetconPort, settings.NetconPassword);
         if (showSetup || (!ready && !quiet)) ShowStatus();
@@ -115,6 +132,16 @@ public sealed class TrayApp : ApplicationContext
 
     private void TogglePause() => _engine.SetPaused(!_engine.Paused);
 
+    private void CheckGameClosed()
+    {
+        _gameWatcher.Poll();
+        if (!_gameWatcher.Closed || !_settings.QuitWithGame) return;
+
+        // The message history only lives in memory, so an open window keeps the app until it is closed.
+        if (_history.Visible || _status.Visible || _compose.Visible) return;
+        Quit();
+    }
+
     private void ShowStatus()
     {
         RefreshStatus();
@@ -142,6 +169,8 @@ public sealed class TrayApp : ApplicationContext
 
     private void Quit()
     {
+        _gameTimer.Stop();
+        _gameTimer.Dispose();
         if (_hotkeyRegistered) Native.UnregisterHotKey(_hotkeyWindow.Handle, HotkeyId);
         if (_pauseHotkeyRegistered) Native.UnregisterHotKey(_hotkeyWindow.Handle, PauseHotkeyId);
         _hotkeyWindow.DestroyHandle();
