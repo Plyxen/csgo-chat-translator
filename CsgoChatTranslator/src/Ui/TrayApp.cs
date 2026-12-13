@@ -79,8 +79,17 @@ public sealed class TrayApp : ApplicationContext
             settings.Save();
         };
 
+        var startWithGameItem = new ToolStripMenuItem("Start when the game starts") { Checked = Autostart.Enabled };
+        startWithGameItem.Click += (_, _) =>
+        {
+            Autostart.Set(!Autostart.Enabled);
+            startWithGameItem.Checked = Autostart.Enabled;
+        };
+
         var menu = new ContextMenuStrip();
-        menu.Items.AddRange([writeItem, _pauseItem, historyItem, statusItem, _moveItem, originalItem, rulesItem, quitWithGameItem,
+        menu.Opening += (_, _) => startWithGameItem.Checked = Autostart.Enabled;
+        menu.Items.AddRange([writeItem, _pauseItem, historyItem, statusItem, _moveItem, originalItem, rulesItem,
+            startWithGameItem, quitWithGameItem,
             new ToolStripSeparator(), new ToolStripMenuItem("Quit", null, (_, _) => Quit())]);
 
         _tray = new NotifyIcon { Icon = _icon, Text = "CS:GO Chat Translator", ContextMenuStrip = menu, Visible = true };
@@ -102,6 +111,7 @@ public sealed class TrayApp : ApplicationContext
         _gameWatcher = new GameWatcher(() => GameWatcher.IsProcessRunning(settings.GameProcess));
         _gameTimer.Tick += (_, _) => CheckGameClosed();
         _gameTimer.Start();
+        _gameWatcher.Poll(); // Right away, so a game that is already running counts as seen.
 
         var ready = SteamInfo.HasLaunchOptions(SteamInfo.ReadLaunchOptions(), settings.NetconPort, settings.NetconPassword);
         if (showSetup || (!ready && !quiet)) ShowStatus();

@@ -31,11 +31,14 @@ Settings live in `%APPDATA%\CsgoChatTranslator\settings.json` (hotkey, port, ove
 | See the Russian original | Tray icon, **Show Russian original** |
 | Message history | Tray icon, **Message history**, or the button in **Status and setup**. Every line since the app started, untranslated and translated |
 | Server rule hints | Tray icon, **Check chat against server rules** (needs a Claude key) |
+| Open with the game | Tray icon, **Start when the game starts** (off by default) |
 | Close with the game | Tray icon, **Quit when the game closes** (on by default) |
 
 If the game is not connected, the translated text is copied to the clipboard so it can be pasted into chat.
 
 Pause when you are on the server but not playing. While paused, incoming chat is not read or sent to any translator, so nothing is billed if you use a Claude key, and lines that arrive during the pause are dropped rather than translated later. Writing a message with `F8` still works.
+
+With **Start when the game starts** ticked, the app opens by itself a few seconds after the game does. Windows cannot tell a program that another one started, so this adds a sign-in entry for your user (`HKCU\...\Run`, no admin rights) that runs a copy of the app with no window or tray icon. It only watches for the game's process and starts the app. Unticking removes the entry and stops the watcher. Without a mouse: `CsgoChatTranslator.exe --autostart on` or `off`. If you move the exe, switch it off and on again.
 
 The app closes itself a few seconds after the game closes. This only happens once the game has been seen running, so the app can be started first and will wait. If the message history, status or message window is open, the app stays until that window is closed, because the history is not saved to disk.
 
